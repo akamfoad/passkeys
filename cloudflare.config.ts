@@ -8,6 +8,8 @@ export default defineConfig({
     compatibilityDate: "2026-12-01",
     compatibilityFlags: ["nodejs_compat"],
     observability: { enabled: true },
+    // Also turns off the workers.dev URL. Passkeys and cookies only work on this domain.
+    domains: ["passkeys.akamfoad.dev"],
     env: {
       DB: bindings.d1({
         name: "passkeys",

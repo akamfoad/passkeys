@@ -6,7 +6,7 @@
     "typecheck": "react-router typegen && tsc",
     "dev": "node ./scripts/sw/build.mjs --dev && cf dev",
     "build": "node ./scripts/sw/build.mjs --prod && cf build",
-    "deploy": "cf deploy --prebuilt",
+    "deploy": "cf deploy --prebuilt --force",
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "cf d1 migrations apply c832e997-cc3f-464d-a935-6c1463521ee1 --local --dir drizzle/migrations",
     "lint": "vp lint"
