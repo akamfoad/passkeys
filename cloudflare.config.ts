@@ -13,7 +13,6 @@ export default defineConfig({
     env: {
       DB: bindings.d1({
         name: "passkeys",
-        // The local database and `cf d1 migrations apply` use this ID too.
         id: "c832e997-cc3f-464d-a935-6c1463521ee1",
       }),
       // Values come from `.dev.vars` in development
