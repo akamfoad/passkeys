@@ -8,7 +8,7 @@
     "build": "node ./scripts/sw/build.mjs --prod && cf build",
     "deploy": "cf deploy --prebuilt",
     "db:generate": "drizzle-kit generate",
-    "db:migrate:local": "cf d1 migrations apply 00000000000000000000000000000000 --local --dir drizzle/migrations",
+    "db:migrate:local": "cf d1 migrations apply c832e997-cc3f-464d-a935-6c1463521ee1 --local --dir drizzle/migrations",
     "lint": "vp lint"
   },
   "dependencies": {
@@ -51,6 +51,7 @@
     "cf": "^1.2.0",
     "drizzle-kit": "^0.31.11",
     "esbuild": "^0.28.2",
+    "pg": "^8.23.1",
     "tailwindcss": "^3.3.4",
     "typescript": "^5.0.4",
     "vite": "catalog:",

@@ -50,28 +50,44 @@ The app runs at http://localhost:5173.
    pnpm exec cf auth login
    ```
 
-2. Create the D1 database:
-
-   ```sh
-   pnpm exec cf d1 create passkeys
-   ```
-
-3. Put the database ID in `cloudflare.config.ts` (`DB` binding) and in the `db:migrate:local` script.
-
-4. Apply the migrations to the remote database:
+2. Apply the migrations to the remote database:
 
    ```sh
    pnpm exec cf d1 migrations apply <DATABASE_ID> --dir drizzle/migrations
    ```
 
-5. Write the production values of the variables in `.dev.vars.example` to a file outside the repository.
+3. Import the data from the old Neon Postgres database. Refer to [Import data from Neon](#import-data-from-neon).
 
-6. Build and deploy:
+4. Write the production values of the variables in `.dev.vars.example` to a file outside the repository.
+
+5. Build and deploy:
 
    ```sh
    pnpm run build
    pnpm exec cf deploy --prebuilt --secrets-file <PATH_TO_SECRETS_FILE>
    ```
+
+## Import data from Neon
+
+Do this one time, on an empty database, after the schema migrations.
+
+1. Export the data. Use the non-pooling connection string:
+
+   ```sh
+   NEON_DATABASE_URL=<POSTGRES_URL_NON_POOLING> node scripts/exportNeonToD1.mjs
+   ```
+
+   The script writes `neon-export/0000_neon_data.sql`. The file has password hashes, so git ignores it.
+
+2. Import the file:
+
+   ```sh
+   pnpm exec cf d1 migrations apply <DATABASE_ID> --dir neon-export --table d1_data_imports
+   ```
+
+   Add `--local` to test the import on the local database first. The `d1_data_imports` table records the import, so a second run does nothing.
+
+3. Delete the `neon-export` folder.
 
 ## Later deployments
 

@@ -11,9 +11,8 @@ export default defineConfig({
     env: {
       DB: bindings.d1({
         name: "passkeys",
-        // TODO: replace with the ID that `cf d1 create passkeys` prints.
         // The local database and `cf d1 migrations apply` use this ID too.
-        id: "00000000000000000000000000000000",
+        id: "c832e997-cc3f-464d-a935-6c1463521ee1",
       }),
       // Values come from `.dev.vars` in development
       // and from `cf deploy --secrets-file` in production.
