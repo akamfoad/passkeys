@@ -58,14 +58,13 @@ The app runs at http://localhost:5173.
 
 3. Import the data from the old Neon Postgres database. Refer to [Import data from Neon](#import-data-from-neon).
 
-4. Write the production values of the variables in `.dev.vars.example` to a file outside the repository.
+4. Set the production values of the variables in `.dev.vars.example` as secrets on the `passkeys` Worker, in the Cloudflare dashboard.
 
-5. Build and deploy:
-
-   ```sh
-   pnpm run build
-   pnpm exec cf deploy --prebuilt --secrets-file <PATH_TO_SECRETS_FILE>
-   ```
+5. Connect the repository to the Worker in **Settings > Builds**:
+   - Branch: `main`
+   - Build command: `pnpm run build`
+   - Deploy command: `pnpm run deploy`
+   - Build variable: `PRODUCT_VERSION`, the service worker cache version. Change it to clear the caches of all users.
 
 ## Import data from Neon
 
@@ -89,7 +88,11 @@ Do this one time, on an empty database, after the schema migrations.
 
 3. Delete the `neon-export` folder.
 
-## Later deployments
+## Deployments
+
+Each push to `main` builds and deploys the app with Workers Builds. The app serves `passkeys.akamfoad.dev`, which `cloudflare.config.ts` sets.
+
+To deploy from your computer:
 
 ```sh
 pnpm run build
