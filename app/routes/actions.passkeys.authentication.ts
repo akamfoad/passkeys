@@ -2,10 +2,12 @@ import {
   generateAuthenticationOptions,
   verifyAuthenticationResponse,
 } from "@simplewebauthn/server";
-import { json } from "@vercel/remix";
-import type { ActionFunctionArgs } from "@vercel/remix";
+import { data } from "react-router";
+import type { ActionFunctionArgs } from "react-router";
 
-import { db } from "~/utils/db.server";
+import { eq } from "drizzle-orm";
+
+import { db, schema } from "~/utils/db.server";
 import { tokenCookie, twoFactorAuthCookie } from "~/utils/token.server";
 import { rpID, type Authenticator, rpOrigin } from "~/utils/passkeys.server";
 
@@ -18,19 +20,23 @@ export const loader = async () => {
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const { asseResp: body, challenge: expectedChallenge } = await request.json();
+  const { asseResp: body, challenge: expectedChallenge } =
+    (await request.json()) as {
+      asseResp: Parameters<typeof verifyAuthenticationResponse>[0]["response"];
+      challenge: string;
+    };
   if (!body.id) {
-    return json(
+    return data(
       { error: `'id' is required, ${body.id} was provided` },
       { status: 400 }
     );
   }
-  const authenticator = (await db.authenticator.findUnique({
-    where: { credentialID: body.id },
+  const authenticator = (await db.query.authenticators.findFirst({
+    where: eq(schema.authenticators.credentialID, body.id),
   })) as unknown as Authenticator;
 
   if (!authenticator) {
-    throw json(
+    throw data(
       {
         message:
           "Couldn't find any match for the provided passkey, make sure to use a passkey connected to your account.",
@@ -51,24 +57,24 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     });
   } catch (error) {
     console.error(error);
-    return json({ error: (error as Error).message }, { status: 400 });
+    return data({ error: (error as Error).message }, { status: 400 });
   }
 
   const { verified, authenticationInfo } = verification;
 
   if (verified && authenticationInfo !== undefined) {
-    const { userId } = await db.authenticator.update({
-      where: { credentialID: body.id },
-      data: { counter: authenticationInfo.newCounter },
-      select: { userId: true },
-    });
+    const [{ userId }] = await db
+      .update(schema.authenticators)
+      .set({ counter: authenticationInfo.newCounter })
+      .where(eq(schema.authenticators.credentialID, body.id))
+      .returning({ userId: schema.authenticators.userId });
 
     const headers = new Headers();
     headers.append("Set-Cookie", await tokenCookie.serialize(userId));
     headers.append("Set-Cookie", await twoFactorAuthCookie.serialize(true));
 
-    return json({ verified }, { headers });
+    return data({ verified }, { headers });
   }
 
-  return json({ message: "Something went wrong" }, { status: 500 });
+  return data({ message: "Something went wrong" }, { status: 500 });
 };

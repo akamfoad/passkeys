@@ -1,17 +1,19 @@
 import {
   Form,
-  json,
+  data,
   Link,
   useActionData,
   useNavigation,
-} from "@remix-run/react";
-import type { ActionFunctionArgs } from "@vercel/remix";
+} from "react-router";
+import type { ActionFunctionArgs } from "react-router";
 import classNames from "classnames";
 import { Carousel } from "~/components/Carousel";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { getRandomHash } from "~/utils/crypto.server";
-import { db } from "~/utils/db.server";
+import { eq } from "drizzle-orm";
+
+import { db, schema } from "~/utils/db.server";
 import { sendResetPasswordEmail } from "~/utils/email.server";
 
 export const action = async ({ request }: ActionFunctionArgs) => {
@@ -20,8 +22,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
     const email = String(formData.get("email"));
 
-    const user = await db.user.findUnique({ where: { email } });
-    if (user === null) {
+    const user = await db.query.users.findFirst({
+      where: eq(schema.users.email, email),
+      columns: { id: true },
+    });
+    if (user === undefined) {
       // We don't tell them if they have account or not, but we skip sending any email
       // if the user for that email doesn't exist
 
@@ -30,9 +35,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
     const verificationCode = getRandomHash(email);
 
-    await db.forgetPassword.create({
-      data: { email, verificationCode },
-    });
+    await db.insert(schema.forgetPasswords).values({ email, verificationCode });
 
     await sendResetPasswordEmail({
       to: email,
@@ -42,7 +45,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   } catch (error) {
     console.log("Failed to send email");
     console.log(error);
-    return json(false, { status: 500 });
+    return data(false, { status: 500 });
   }
 };
 

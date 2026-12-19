@@ -1,4 +1,4 @@
-import { redirect } from "@vercel/remix";
+import { redirect } from "react-router";
 import { tokenCookie } from "~/utils/token.server";
 
 const logoutUser = async () => {

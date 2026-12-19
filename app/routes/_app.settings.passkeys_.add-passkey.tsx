@@ -1,6 +1,6 @@
 import { useState } from "react";
 import classNames from "classnames";
-import { Link } from "@remix-run/react";
+import { Link } from "react-router";
 import { startRegistration } from "@simplewebauthn/browser";
 
 import { Icon } from "~/icons/App";
@@ -21,7 +21,9 @@ const AddPasskey = () => {
     const resp = await fetch("/actions/passkeys/registration");
     let attResp;
     try {
-      const { options } = await resp.json();
+      const { options } = (await resp.json()) as {
+        options: Parameters<typeof startRegistration>[0];
+      };
       attResp = await startRegistration(options);
     } catch (error) {
       if ((error as Error).name === "InvalidStateError") {
@@ -52,7 +54,9 @@ const AddPasskey = () => {
     });
 
     // Wait for the results of verification
-    const verificationJSON = await verificationResp.json();
+    const verificationJSON = (await verificationResp.json()) as {
+      verified?: boolean;
+    };
 
     if (verificationJSON && verificationJSON.verified) {
       setStatus({
@@ -106,7 +110,7 @@ const AddPasskey = () => {
         ) : (
           <Button
             className={classNames("px-5 py-2", { "opacity-70": isCreating })}
-            onClick={generatePasskey}
+            onClick={() => void generatePasskey()}
           >
             {isCreating ? "Adding passkey..." : "Add passkey"}
           </Button>

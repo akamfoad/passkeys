@@ -1,16 +1,13 @@
-import type { LinksFunction, MetaFunction } from "@vercel/remix";
+import type { LinksFunction, MetaFunction } from "react-router";
 import {
   Links,
-  LiveReload,
   Meta,
   Outlet,
   Scripts,
   ScrollRestoration,
-} from "@remix-run/react";
-import { useSWEffect } from "@remix-pwa/sw";
-import { Analytics } from "@vercel/analytics/remix";
+} from "react-router";
 
-import styles from "~/styles/tailwind.css";
+import styles from "~/styles/tailwind.css?url";
 
 export const links: LinksFunction = () => [
   { rel: "stylesheet", href: styles },
@@ -231,8 +228,6 @@ export const meta: MetaFunction = () => [
 // };
 
 export default function App() {
-  useSWEffect();
-
   return (
     <html lang="en" className="bg-white">
       <head>
@@ -242,11 +237,9 @@ export default function App() {
         <Links />
       </head>
       <body className="min-h-screen flex flex-col font-sans overflow-y-auto">
-        <Analytics />
         <Outlet />
         <ScrollRestoration />
         <Scripts />
-        {process.env.NODE_ENV === "development" && <LiveReload />}
       </body>
     </html>
   );

@@ -1,10 +1,12 @@
-import { json, redirect } from "@vercel/remix";
-import type { ActionFunctionArgs } from "@vercel/remix";
-import { Form, Link, useActionData, useNavigation } from "@remix-run/react";
+import { data, redirect } from "react-router";
+import type { ActionFunctionArgs } from "react-router";
+import { Form, Link, useActionData, useNavigation } from "react-router";
 
 import { Carousel } from "~/components/Carousel";
 
-import { db } from "~/utils/db.server";
+import { eq } from "drizzle-orm";
+
+import { db, schema } from "~/utils/db.server";
 import { RegisterSchema } from "~/shared/schema/auth";
 import { getRandomHash } from "~/utils/crypto.server";
 import { encryptPassword } from "~/utils/password.server";
@@ -18,37 +20,38 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const parseResult = RegisterSchema.safeParse(Object.fromEntries(requestData));
 
   if (!parseResult.success) {
-    return json(parseResult.error.flatten().fieldErrors, { status: 400 });
+    return data(parseResult.error.flatten().fieldErrors, { status: 400 });
   }
 
-  const count = await db.user.count({
-    where: { email: parseResult.data.email },
-  });
+  const existingUsers = await db.$count(
+    schema.users,
+    eq(schema.users.email, parseResult.data.email)
+  );
 
-  if (count !== 0) {
-    return json(
+  if (existingUsers !== 0) {
+    return data(
       { email: ["A user with this email already exists!"] },
       { status: 400 }
     );
   }
 
-  const hashedPassword = encryptPassword(parseResult.data.password);
+  const hashedPassword = await encryptPassword(parseResult.data.password);
   const verificationCode = getRandomHash(parseResult.data.email);
 
-  const { firstName, lastName, email } = await db.user.create({
-    data: {
+  const [{ firstName, lastName, email }] = await db
+    .insert(schema.users)
+    .values({
       verificationCode,
       password: hashedPassword,
       firstName: parseResult.data.firstName,
       lastName: parseResult.data.lastName,
       email: parseResult.data.email,
-    },
-    select: {
-      firstName: true,
-      lastName: true,
-      email: true,
-    },
-  });
+    })
+    .returning({
+      firstName: schema.users.firstName,
+      lastName: schema.users.lastName,
+      email: schema.users.email,
+    });
 
   const userName = `${firstName} ${lastName}`;
 
@@ -61,7 +64,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   } catch (error) {
     console.log("Failed to send email");
     console.log(error);
-    throw json(null, { status: 500 });
+    throw data(null, { status: 500 });
   }
 
   const searchParams = new URLSearchParams();

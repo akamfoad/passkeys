@@ -12,10 +12,12 @@ export const useAuthWithPasskey = () => {
     setAuthenticatingWithPasskey(true);
     setPasskeyAuthMessage(null);
 
-    let options;
+    let options: Parameters<typeof startAuthentication>[0];
     try {
       const resp = await fetch("/actions/passkeys/authentication");
-      const { options: authOptions } = await resp.json();
+      const { options: authOptions } = (await resp.json()) as {
+        options: Parameters<typeof startAuthentication>[0];
+      };
       options = authOptions;
     } catch {
       setPasskeyAuthMessage(
@@ -59,7 +61,10 @@ export const useAuthWithPasskey = () => {
     });
 
     // Wait for the results of verification
-    const verificationJSON = await verificationResp.json();
+    const verificationJSON = (await verificationResp.json()) as {
+      verified?: boolean;
+      message?: string;
+    };
 
     // Show UI appropriate for the `verified` status
     if (verificationJSON && verificationJSON.verified) {

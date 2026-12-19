@@ -1,8 +1,5 @@
-import bcrypt from "bcrypt";
-import { PrismaClient } from "@prisma/client";
-
-export const db = new PrismaClient();
+import bcrypt from "bcryptjs";
 
 const hashedPassword = bcrypt.hashSync("0123456789", 10);
 
-console.log(hashedPassword)
+console.log(hashedPassword);

@@ -2,14 +2,10 @@ node_modules
 
 .cache
 .env
-.vercel
-.output
 
 /build/
-/build/
-/public/build
-/api/index.js
-/api/index.js.map
-/api/metafile.js.json
-/api/metafile.server.json
+/.react-router/
+/.cloudflare/
+.dev.vars*
+!.dev.vars.example
 /public/sw.js

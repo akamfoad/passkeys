@@ -1,5 +1,5 @@
-import { type LoaderFunctionArgs } from "@vercel/remix";
-import { Link, Outlet, useFetcher, useLoaderData, useRouteLoaderData } from "@remix-run/react";
+import { type LoaderFunctionArgs } from "react-router";
+import { Link, Outlet, useFetcher, useLoaderData, useRouteLoaderData } from "react-router";
 
 import { Icon } from "~/icons/App";
 import { Logout } from "~/icons/Logout";

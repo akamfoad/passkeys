@@ -1,9 +1,11 @@
 import { z } from "zod";
-import { json, redirect } from "@vercel/remix";
-import { Link, useFetcher, useSearchParams } from "@remix-run/react";
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@vercel/remix";
+import { data, redirect } from "react-router";
+import { Link, useFetcher, useSearchParams } from "react-router";
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 
-import { db } from "~/utils/db.server";
+import { eq } from "drizzle-orm";
+
+import { db, schema } from "~/utils/db.server";
 import { tokenCookie } from "~/utils/token.server";
 import { getRandomHash } from "~/utils/crypto.server";
 import { sendVerificationEmail } from "~/utils/email.server";
@@ -21,9 +23,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   if (id) return redirect("/");
 
-  const user = await db.user.findUnique({
-    where: { email },
-    select: { id: true },
+  const user = await db.query.users.findFirst({
+    where: eq(schema.users.email, email),
+    columns: { id: true },
   });
 
   if (!user) return redirect("/");
@@ -35,7 +37,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const { searchParams } = new URL(request.url);
   const email = searchParams.get("email");
   if (email === null || !z.string().email().safeParse(email).success) {
-    return json(
+    return data(
       { message: "A valid email is required to proceed." },
       { status: 400 }
     );
@@ -45,11 +47,20 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   // FIXME resend email and set time for last resend
   // if user exists in DB
-  const { firstName, lastName } = await db.user.update({
-    where: { email },
-    data: { verificationCode },
-    select: { firstName: true, lastName: true },
-  });
+  const [user] = await db
+    .update(schema.users)
+    .set({ verificationCode })
+    .where(eq(schema.users.email, email))
+    .returning({
+      firstName: schema.users.firstName,
+      lastName: schema.users.lastName,
+    });
+
+  if (user === undefined) {
+    return data({ message: "A valid email is required to proceed." }, { status: 400 });
+  }
+
+  const { firstName, lastName } = user;
 
   try {
     await sendVerificationEmail({
@@ -60,7 +71,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   } catch (error) {
     console.log("Failed to send email");
     console.log(error);
-    throw json(null, { status: 500 });
+    throw data(null, { status: 500 });
   }
 
   return { success: true };

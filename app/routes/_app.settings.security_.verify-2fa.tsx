@@ -1,10 +1,12 @@
 import { useMemo, useRef } from "react";
 import { QRCodeSVG } from "@akamfoad/qrcode";
-import { json, redirect } from "@vercel/remix";
-import { Form, useActionData, useLoaderData } from "@remix-run/react";
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@vercel/remix";
+import { data, redirect } from "react-router";
+import { Form, useActionData, useLoaderData } from "react-router";
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 
-import { db } from "~/utils/db.server";
+import { eq } from "drizzle-orm";
+
+import { db, schema } from "~/utils/db.server";
 import { getOTP } from "~/utils/otp.server";
 import { authenticate } from "~/utils/auth.server";
 import { Input } from "~/components/ui/input";
@@ -25,7 +27,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     return redirect("/settings/security");
   }
 
-  return json({ otpAuthUrl: user.otp_auth_url });
+  return data({ otpAuthUrl: user.otp_auth_url });
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
@@ -47,7 +49,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const token = body.get("token") as string | null;
 
   if (token === null) {
-    throw json({ message: "'token' field is required" }, { status: 400 });
+    throw data({ message: "'token' field is required" }, { status: 400 });
   }
 
   const TOTP = getOTP(user.email, user.otp_hex);
@@ -55,24 +57,21 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const delta = TOTP.validate({ token });
 
   if (delta === null) {
-    return json(
+    return data(
       { message: "Failed to validate token, try again." },
       { status: 400 }
     );
   }
 
-  await db.user.update({
-    where: { id: user.id },
-    data: {
-      otp_enabled: true,
-      otp_verified: true,
-    },
-  });
+  await db
+    .update(schema.users)
+    .set({ otp_enabled: true, otp_verified: true })
+    .where(eq(schema.users.id, user.id));
 
   return redirect("/settings/security");
 };
 
-let prevTimeoutId: NodeJS.Timeout;
+let prevTimeoutId: ReturnType<typeof setTimeout>;
 const Verify2FA = () => {
   const verifyFormRef = useRef<HTMLFormElement>(null);
   const actionData = useActionData<typeof action>();

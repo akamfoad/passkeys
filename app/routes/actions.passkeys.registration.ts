@@ -3,10 +3,12 @@ import {
   verifyRegistrationResponse,
 } from "@simplewebauthn/server";
 import { Buffer } from "node:buffer";
-import { json } from "@vercel/remix";
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@vercel/remix";
+import { data } from "react-router";
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 
-import { db } from "~/utils/db.server";
+import { eq } from "drizzle-orm";
+
+import { db, schema } from "~/utils/db.server";
 import { authenticate } from "~/utils/auth.server";
 import { base64EncodeURL } from "~/utils/base64.server";
 import type { Authenticator } from "~/utils/passkeys.server";
@@ -15,8 +17,8 @@ import { rpID, rpName, rpOrigin } from "~/utils/passkeys.server";
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { user } = await authenticate(request);
 
-  const userAuthenticators = (await db.authenticator.findMany({
-    where: { userId: user.id },
+  const userAuthenticators = (await db.query.authenticators.findMany({
+    where: eq(schema.authenticators.userId, user.id),
   })) as unknown as Authenticator[];
 
   const options = await generateRegistrationOptions({
@@ -37,10 +39,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     })),
   });
 
-  await db.user.update({
-    where: { id: user.id },
-    data: { currentChallenge: options.challenge },
-  });
+  await db
+    .update(schema.users)
+    .set({ currentChallenge: options.challenge })
+    .where(eq(schema.users.id, user.id));
 
   return { options };
 };
@@ -48,7 +50,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 export const action = async ({ request }: ActionFunctionArgs) => {
   const { user } = await authenticate(request, { withChallenge: true });
 
-  const { attResp: body, name } = await request.json();
+  const { attResp: body, name } = (await request.json()) as {
+    attResp: Parameters<typeof verifyRegistrationResponse>[0]["response"];
+    name: string;
+  };
 
   let verification;
 
@@ -61,7 +66,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     });
   } catch (error) {
     console.error(error);
-    return json({ error: (error as Error).message }, { status: 400 });
+    return data({ error: (error as Error).message }, { status: 400 });
   }
 
   const { verified, registrationInfo } = verification;
@@ -75,16 +80,14 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       credentialDeviceType,
     } = registrationInfo;
 
-    await db.authenticator.create({
-      data: {
-        counter,
-        name,
-        userId: user.id,
-        credentialBackedUp,
-        credentialDeviceType,
-        credentialPublicKey: Buffer.from(credentialPublicKey),
-        credentialID: base64EncodeURL(credentialID),
-      },
+    await db.insert(schema.authenticators).values({
+      counter,
+      name,
+      userId: user.id,
+      credentialBackedUp,
+      credentialDeviceType,
+      credentialPublicKey: Buffer.from(credentialPublicKey),
+      credentialID: base64EncodeURL(credentialID),
     });
   }
 

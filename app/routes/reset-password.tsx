@@ -1,19 +1,21 @@
 import {
   Form,
-  json,
+  data,
   Link,
   redirect,
   useActionData,
   useLoaderData,
   useNavigation,
-} from "@remix-run/react";
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@vercel/remix";
+} from "react-router";
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import classNames from "classnames";
 import { Carousel } from "~/components/Carousel";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { getRandomHash } from "~/utils/crypto.server";
-import { db } from "~/utils/db.server";
+import { and, eq } from "drizzle-orm";
+
+import { db, schema } from "~/utils/db.server";
 import {
   sendPasswordChangedEmail,
   sendResetPasswordEmail,
@@ -26,8 +28,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   if (!code) throw redirect("/");
 
-  const forgotPassword = await db.forgetPassword.findFirst({
-    where: { verificationCode: code },
+  const forgotPassword = await db.query.forgetPasswords.findFirst({
+    where: eq(schema.forgetPasswords.verificationCode, code),
   });
 
   if (!forgotPassword) throw redirect("/");
@@ -42,21 +44,30 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const password = String(formData.get("password"));
     const verificationCode = String(formData.get("verificationCode"));
 
-    const forgotPassword = await db.forgetPassword.findFirst({
-      where: { verificationCode, isVerified: false },
+    const forgotPassword = await db.query.forgetPasswords.findFirst({
+      where: and(
+        eq(schema.forgetPasswords.verificationCode, verificationCode),
+        eq(schema.forgetPasswords.isVerified, false)
+      ),
     });
 
     if (!forgotPassword) throw redirect("/");
 
-    const user = await db.user.update({
-      where: { email: forgotPassword.email },
-      data: { password: encryptPassword(password) },
-    });
+    const [user] = await db
+      .update(schema.users)
+      .set({ password: await encryptPassword(password) })
+      .where(eq(schema.users.email, forgotPassword.email))
+      .returning({
+        firstName: schema.users.firstName,
+        email: schema.users.email,
+      });
 
-    await db.forgetPassword.update({
-      where: { id: forgotPassword.id },
-      data: { isVerified: true },
-    });
+    if (user === undefined) throw redirect("/");
+
+    await db
+      .update(schema.forgetPasswords)
+      .set({ isVerified: true })
+      .where(eq(schema.forgetPasswords.id, forgotPassword.id));
 
     await sendPasswordChangedEmail({
       name: user.firstName,
@@ -68,7 +79,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     if (error instanceof Response) throw error;
     console.log("Failed to send email");
     console.log(error);
-    return json(false, { status: 500 });
+    return data(false, { status: 500 });
   }
 };
 

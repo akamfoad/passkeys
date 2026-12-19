@@ -1,8 +1,10 @@
-import { json, redirect } from "@vercel/remix";
-import { Form, useActionData } from "@remix-run/react";
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@vercel/remix";
+import { data, redirect } from "react-router";
+import { Form, useActionData } from "react-router";
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 
-import { db } from "~/utils/db.server";
+import { eq } from "drizzle-orm";
+
+import { db, schema } from "~/utils/db.server";
 import { authenticate } from "~/utils/auth.server";
 import { Button } from "~/components/ui/button";
 
@@ -24,19 +26,19 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   try {
-    await db.user.update({
-      where: { id: user.id },
-      data: {
+    await db
+      .update(schema.users)
+      .set({
         otp_hex: null,
         otp_auth_url: null,
         otp_enabled: false,
         otp_verified: false,
-      },
-    });
+      })
+      .where(eq(schema.users.id, user.id));
 
     return redirect("/settings/security");
   } catch {
-    return json(
+    return data(
       { message: "Failed to disable 2FA, try again" },
       { status: 500 }
     );

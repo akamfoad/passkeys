@@ -1,7 +1,9 @@
-import { redirect } from "@vercel/remix";
-import type { LoaderFunctionArgs } from "@vercel/remix";
+import { redirect } from "react-router";
+import type { LoaderFunctionArgs } from "react-router";
 
-import { db } from "~/utils/db.server";
+import { eq } from "drizzle-orm";
+
+import { db, schema } from "~/utils/db.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { searchParams } = new URL(request.url);
@@ -12,11 +14,15 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   }
 
   try {
-    const { firstName } = await db.user.update({
-      where: { verificationCode },
-      data: { isVerified: true },
-      select: { firstName: true },
-    });
+    const [user] = await db
+      .update(schema.users)
+      .set({ isVerified: true })
+      .where(eq(schema.users.verificationCode, verificationCode))
+      .returning({ firstName: schema.users.firstName });
+
+    if (user === undefined) return redirect("/login");
+
+    const { firstName } = user;
 
     const sp = new URLSearchParams();
     sp.set("congratulations", firstName);

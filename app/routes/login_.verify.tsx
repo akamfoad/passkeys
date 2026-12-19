@@ -5,11 +5,11 @@ import {
   useFormAction,
   useLoaderData,
   useNavigation,
-} from "@remix-run/react";
+} from "react-router";
 import { useRef } from "react";
 import classNames from "classnames";
-import { json, redirect } from "@vercel/remix";
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@vercel/remix";
+import { data, redirect } from "react-router";
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 
 import { Logout } from "~/icons/Logout";
 import { Carousel } from "~/components/Carousel";
@@ -38,7 +38,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     return redirect("/");
   }
 
-  return json({ name: user.firstName });
+  return data({ name: user.firstName });
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
@@ -62,7 +62,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const token = body.get("token") as string | null;
 
   if (token === null) {
-    throw json({ message: "'token' field is required" }, { status: 400 });
+    throw data({ message: "'token' field is required" }, { status: 400 });
   }
 
   const TOTP = getOTP(user.email, user.otp_hex);
@@ -70,7 +70,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const delta = TOTP.validate({ token });
 
   if (delta === null) {
-    return json(
+    return data(
       { message: "Failed to validate token, try again." },
       { status: 400 }
     );
@@ -82,7 +82,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   throw redirect("/", { headers });
 };
 
-let prevTimeoutId: NodeJS.Timeout;
+let prevTimeoutId: ReturnType<typeof setTimeout>;
 const TwoFactorAuthentication = () => {
   const navigation = useNavigation();
   const fetcher = useFetcher();
@@ -95,7 +95,7 @@ const TwoFactorAuthentication = () => {
     navigation.state !== "idle" && navigation.formAction === verify2FAAction;
 
   const logout = () => {
-    fetcher.submit(null, { action: "/actions/logout" });
+    void fetcher.submit(null, { action: "/actions/logout" });
   };
 
   return (

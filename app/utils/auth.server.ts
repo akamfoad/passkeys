@@ -1,6 +1,8 @@
-import { redirect } from "@vercel/remix";
+import { redirect } from "react-router";
 
-import { db } from "./db.server";
+import { and, eq } from "drizzle-orm";
+
+import { db, schema } from "./db.server";
 import { tokenCookie, twoFactorAuthCookie } from "./token.server";
 
 export const authenticate = async (
@@ -36,9 +38,9 @@ export const authenticate = async (
 
   // FIXME make sure `password` is not included in resulting type
   // if the resulting expression type is true
-  const user = await db.user.findUnique({
-    where: { id, isVerified: true },
-    select: {
+  const user = (await db.query.users.findFirst({
+    where: and(eq(schema.users.id, id), eq(schema.users.isVerified, true)),
+    columns: {
       id: true,
       firstName: true,
       lastName: true,
@@ -50,9 +52,9 @@ export const authenticate = async (
       otp_auth_url: withOtpAuthUrl === true,
       otp_enabled: withOtpEnabled === true,
     },
-  });
+  })) as typeof schema.users.$inferSelect | undefined;
 
-  if (user === null) {
+  if (user === undefined) {
     const headers = new Headers();
     headers.append(
       "Set-Cookie",

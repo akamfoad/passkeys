@@ -1,9 +1,9 @@
-import * as bcrypt from "bcrypt";
+import bcrypt from "bcryptjs";
 
 export const encryptPassword = (password: string) => {
-  return bcrypt.hashSync(password, 10);
+  return bcrypt.hash(password, 10);
 };
 
 export const isPasswordMatch = (plain: string, hash: string) => {
-  return bcrypt.compareSync(plain, hash);
+  return bcrypt.compare(plain, hash);
 };

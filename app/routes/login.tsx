@@ -5,17 +5,19 @@ import {
   useFormAction,
   useNavigation,
   useSearchParams,
-} from "@remix-run/react";
+} from "react-router";
 import classNames from "classnames";
-import { json, redirect } from "@vercel/remix";
+import { data, redirect } from "react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@vercel/remix";
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 
 import { Icon } from "~/icons/App";
 import { Carousel } from "~/components/Carousel";
 import { Spinner } from "~/components/Spinner";
 
-import { db } from "~/utils/db.server";
+import { and, eq } from "drizzle-orm";
+
+import { db, schema } from "~/utils/db.server";
 import { isPasswordMatch } from "~/utils/password.server";
 import { tokenCookie, twoFactorAuthCookie } from "~/utils/token.server";
 import { useAuthWithPasskey } from "~/utils/useAuthWithPasskey";
@@ -45,15 +47,15 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   if (!parseResult.success) {
     console.log(parseResult.error.flatten());
-    return json(parseResult.error.flatten().fieldErrors, { status: 400 });
+    return data(parseResult.error.flatten().fieldErrors, { status: 400 });
   }
 
-  const user = await db.user.findUnique({
-    where: {
-      email: parseResult.data.email,
-      isVerified: true,
-    },
-    select: {
+  const user = await db.query.users.findFirst({
+    where: and(
+      eq(schema.users.email, parseResult.data.email),
+      eq(schema.users.isVerified, true)
+    ),
+    columns: {
       id: true,
       password: true,
       otp_enabled: true,
@@ -61,10 +63,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   });
 
   if (
-    user === null ||
-    !isPasswordMatch(parseResult.data.password, user.password)
+    user === undefined ||
+    !(await isPasswordMatch(parseResult.data.password, user.password))
   ) {
-    return json({ message: "Bad credentials!" }, { status: 401 });
+    return data({ message: "Bad credentials!" }, { status: 401 });
   }
 
   const isOtpEnabled = user.otp_enabled === true;
@@ -217,7 +219,7 @@ const Login = () => {
           <Button
             className="py-6 gap-3"
             disabled={authenticatingWithPasskey || navigation.state !== "idle"}
-            onClick={startLoginWithPasskeys}
+            onClick={() => void startLoginWithPasskeys()}
             type="button"
             variant="outline"
           >

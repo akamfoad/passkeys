@@ -1,14 +1,16 @@
-import { json } from "@vercel/remix";
+import { data } from "react-router";
 import {
   Form,
   useActionData,
   useFormAction,
   useLoaderData,
   useNavigation,
-} from "@remix-run/react";
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@vercel/remix";
+} from "react-router";
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 
-import { db } from "~/utils/db.server";
+import { eq } from "drizzle-orm";
+
+import { db, schema } from "~/utils/db.server";
 import { useDebounce } from "~/utils/useDebounce";
 import { authenticate } from "~/utils/auth.server";
 import { userSettingsSchema } from "~/shared/schema/user";
@@ -19,7 +21,7 @@ import { Button } from "~/components/ui/button";
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { user } = await authenticate(request);
 
-  if (!user) throw json({ message: "Something Went wrong!" });
+  if (!user) throw data({ message: "Something Went wrong!" });
 
   return { user };
 };
@@ -34,20 +36,20 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   );
 
   if (!parseResult.success) {
-    return json(parseResult.error.flatten().fieldErrors, {
+    return data(parseResult.error.flatten().fieldErrors, {
       status: 422,
     });
   }
 
-  await db.user.update({
-    where: { id: user.id },
-    data: {
+  await db
+    .update(schema.users)
+    .set({
       firstName: parseResult.data.firstName,
       lastName: parseResult.data.lastName,
-    },
-  });
+    })
+    .where(eq(schema.users.id, user.id));
 
-  return json(null, { status: 200 });
+  return data(null, { status: 200 });
 };
 
 const GeneralSettings = () => {

@@ -1,65 +1,73 @@
 /// <reference lib="WebWorker" />
 
-// Service Workers are quite broken in ts, this is a workaround
-import { cacheFirst, networkFirst } from "@remix-pwa/strategy";
-import { RemixNavigationHandler, matchRequest } from "@remix-pwa/sw";
-
 export type {};
 declare let self: ServiceWorkerGlobalScope;
 
 const PRODUCT_VERSION = process.env.PRODUCT_VERSION;
 
+const ASSETS_CACHE = `assets-${PRODUCT_VERSION}`;
+const LOADER_CACHE = `loader-cache-${PRODUCT_VERSION}`;
+const DOCUMENT_CACHE = `document-cache-${PRODUCT_VERSION}`;
+const CURRENT_CACHES = [ASSETS_CACHE, LOADER_CACHE, DOCUMENT_CACHE];
+
+const ASSET_PATHS = ["/assets/", "/fonts/", "/favicon.ico"];
+
 self.addEventListener("install", (event: ExtendableEvent) => {
-  console.log("Service worker installed");
   event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener("activate", (event: ExtendableEvent) => {
-  console.log("Service worker activated");
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    (async () => {
+      const names = await caches.keys();
+      await Promise.all(
+        names
+          .filter((name) => !CURRENT_CACHES.includes(name))
+          .map((name) => caches.delete(name))
+      );
+      await self.clients.claim();
+    })()
+  );
 });
 
-const assetsCache = cacheFirst({
-  cache: `assets-${PRODUCT_VERSION}`,
-  cacheQueryOptions: { ignoreSearch: true, ignoreVary: true },
-});
+const cacheFirst = async (request: Request, cacheName: string) => {
+  const cache = await caches.open(cacheName);
+  const cached = await cache.match(request, {
+    ignoreSearch: true,
+    ignoreVary: true,
+  });
+  if (cached) return cached;
 
-const loaderCache = networkFirst({
-  cache: `loader-cache-${PRODUCT_VERSION}`,
-});
+  const response = await fetch(request);
+  if (response.ok) await cache.put(request, response.clone());
+  return response;
+};
 
-const documentCache = networkFirst({
-  cache: `document-cache-${PRODUCT_VERSION}`,
-});
-
-const fetchHandler = (e: FetchEvent): Promise<Response> => {
-  const matched = matchRequest(e.request, [
-    "/build/",
-    "/fonts/",
-    "/favicon.ico",
-  ]);
-
-  switch (matched) {
-    case "asset":
-      return assetsCache(e.request);
-    case "loader":
-      return loaderCache(e.request);
-    case "document":
-      return documentCache(e.request);
-    default:
-      return fetch(e.request);
+const networkFirst = async (request: Request, cacheName: string) => {
+  const cache = await caches.open(cacheName);
+  try {
+    const response = await fetch(request);
+    if (response.ok) await cache.put(request, response.clone());
+    return response;
+  } catch (error) {
+    const cached = await cache.match(request);
+    if (cached) return cached;
+    throw error;
   }
 };
 
-self.addEventListener("fetch", (e: FetchEvent) => {
-  e.respondWith(fetchHandler(e));
-});
+self.addEventListener("fetch", (event: FetchEvent) => {
+  const { request } = event;
+  if (request.method !== "GET") return;
 
-const messageHandler = new RemixNavigationHandler({
-  dataCache: "data-cache",
-  documentCache: "document-cache",
-});
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
 
-self.addEventListener("message", (event) => {
-  event.waitUntil(messageHandler.handle(event));
+  if (ASSET_PATHS.some((path) => url.pathname.startsWith(path))) {
+    event.respondWith(cacheFirst(request, ASSETS_CACHE));
+  } else if (url.pathname.endsWith(".data")) {
+    event.respondWith(networkFirst(request, LOADER_CACHE));
+  } else if (request.mode === "navigate") {
+    event.respondWith(networkFirst(request, DOCUMENT_CACHE));
+  }
 });

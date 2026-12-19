@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
-import { NavLink, Outlet } from "@remix-run/react";
+import { NavLink, Outlet } from "react-router";
 import classNames from "classnames";
 import { KeyIcon } from "~/icons/KeyIcon";
 import { GearIcon } from "~/icons/GearIcon";
 import { Shield } from "~/icons/ShieldIcon";
-import type { NavLinkProps } from "@remix-run/react";
+import type { NavLinkProps } from "react-router";
 
 const NavLinkC = ({
   icon,

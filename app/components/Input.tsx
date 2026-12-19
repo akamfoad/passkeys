@@ -1,5 +1,5 @@
 import classNames from "classnames";
-import type { ClassAttributes, InputHTMLAttributes } from "react";
+import type { ClassAttributes, InputHTMLAttributes, JSX } from "react";
 
 export const Input = (
   props: JSX.IntrinsicAttributes &

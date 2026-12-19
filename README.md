@@ -1,40 +1,81 @@
-> **Warning**  
-> The `@remix-run/vercel` runtime adapter has been deprecated in favor of out of
-> the box Vercel functionality and will be removed in Remix v2.  
-> This means you don't have to use the Vercel template & can just use the Remix
-> template instead.
+# Passkeys
 
-# Welcome to Remix!
+A React Router app that runs on Cloudflare Workers. The database is Cloudflare D1, with Drizzle ORM.
 
-- [Remix Docs](https://remix.run/docs)
+## Requirements
 
-## Deployment
+- Node.js 22.19 or later
+- pnpm
 
-After having run the `create-remix` command and selected "Vercel" as a deployment target, you only need to [import your Git repository](https://vercel.com/new) into Vercel, and it will be deployed.
+## Local development
 
-If you'd like to avoid using a Git repository, you can also deploy the directory by running [Vercel CLI](https://vercel.com/cli):
+1. Install the dependencies:
+
+   ```sh
+   pnpm install
+   ```
+
+2. Copy `.dev.vars.example` to `.dev.vars` and set the values.
+
+3. Create the local database tables:
+
+   ```sh
+   pnpm run db:migrate:local
+   ```
+
+4. Start the development server:
+
+   ```sh
+   pnpm run dev
+   ```
+
+The app runs at http://localhost:5173.
+
+## Database changes
+
+1. Change `app/db/schema.ts`.
+2. Generate a migration:
+
+   ```sh
+   pnpm run db:generate
+   ```
+
+3. Apply it locally with `pnpm run db:migrate:local`.
+
+## First deployment
+
+1. Sign in:
+
+   ```sh
+   pnpm exec cf auth login
+   ```
+
+2. Create the D1 database:
+
+   ```sh
+   pnpm exec cf d1 create passkeys
+   ```
+
+3. Put the database ID in `cloudflare.config.ts` (`DB` binding) and in the `db:migrate:local` script.
+
+4. Apply the migrations to the remote database:
+
+   ```sh
+   pnpm exec cf d1 migrations apply <DATABASE_ID> --dir drizzle/migrations
+   ```
+
+5. Write the production values of the variables in `.dev.vars.example` to a file outside the repository.
+
+6. Build and deploy:
+
+   ```sh
+   pnpm run build
+   pnpm exec cf deploy --prebuilt --secrets-file <PATH_TO_SECRETS_FILE>
+   ```
+
+## Later deployments
 
 ```sh
-npm i -g vercel
-vercel
+pnpm run build
+pnpm run deploy
 ```
-
-It is generally recommended to use a Git repository, because future commits will then automatically be deployed by Vercel, through its [Git Integration](https://vercel.com/docs/concepts/git).
-
-## Development
-
-To run your Remix app locally, make sure your project's local dependencies are installed:
-
-```sh
-npm install
-```
-
-Afterwards, start the Remix development server like so:
-
-```sh
-npm run dev
-```
-
-Open up [http://localhost:3000](http://localhost:3000) and you should be ready to go!
-
-If you're used to using the `vercel dev` command provided by [Vercel CLI](https://vercel.com/cli) instead, you can also use that, but it's not needed.

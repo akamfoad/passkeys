@@ -6,11 +6,13 @@ import {
   useFormAction,
   useLoaderData,
   useNavigation,
-} from "@remix-run/react";
-import { json } from "@vercel/remix";
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@vercel/remix";
+} from "react-router";
+import { data } from "react-router";
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 
-import { db } from "~/utils/db.server";
+import { eq } from "drizzle-orm";
+
+import { db, schema } from "~/utils/db.server";
 import { useDebounce } from "~/utils/useDebounce";
 import { authenticate } from "~/utils/auth.server";
 import { encryptPassword, isPasswordMatch } from "~/utils/password.server";
@@ -69,29 +71,33 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       ({ currentPassword }) => isPasswordMatch(currentPassword, user.password),
       { message: "Bad credentials", path: ["currentPassword"] }
     )
-    .refine(({ newPassword }) => !isPasswordMatch(newPassword, user.password), {
+    .refine(
+      async ({ newPassword }) =>
+        !(await isPasswordMatch(newPassword, user.password)),
+      {
       message: "New Password shouldn't be same as Current Password",
       path: ["newPassword"],
-    });
+      }
+    );
 
-  const parseResult = extendedPasswordSchema.safeParse(
+  const parseResult = await extendedPasswordSchema.safeParseAsync(
     Object.fromEntries(formData)
   );
 
   if (!parseResult.success) {
-    return json(parseResult.error.flatten().fieldErrors, { status: 400 });
+    return data(parseResult.error.flatten().fieldErrors, { status: 400 });
   }
 
   try {
-    await db.user.update({
-      where: { id: user.id },
-      data: { password: encryptPassword(parseResult.data.newPassword) },
-    });
+    await db
+      .update(schema.users)
+      .set({ password: await encryptPassword(parseResult.data.newPassword) })
+      .where(eq(schema.users.id, user.id));
   } catch (error) {
-    throw json({ message: "Something went wrong" });
+    throw data({ message: "Something went wrong" });
   }
 
-  return json(null, { status: 200 });
+  return data(null, { status: 200 });
 };
 
 const SecuritySettings = () => {

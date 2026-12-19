@@ -1,21 +1,17 @@
-import type {
-  ActionFunctionArgs,
-  LoaderFunctionArgs,
-  SerializeFrom,
-} from "@vercel/remix";
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import {
   Form,
   Link,
   useFormAction,
   useLoaderData,
   useNavigation,
-} from "@remix-run/react";
+} from "react-router";
 import { ZodError, z } from "zod";
 import { format } from "date-fns";
 import classNames from "classnames";
-import { json } from "@vercel/remix";
+import { data } from "react-router";
 import { useEffect, useState } from "react";
-import type { Authenticator } from "@prisma/client";
+import type { Authenticator } from "~/db/schema";
 import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
 
 import Trash from "~/icons/Trash";
@@ -23,7 +19,9 @@ import { Icon } from "~/icons/App";
 import { PencilIcon } from "~/icons/Pencil";
 import { Spinner } from "~/components/Spinner";
 
-import { db } from "~/utils/db.server";
+import { and, desc, eq } from "drizzle-orm";
+
+import { db, schema } from "~/utils/db.server";
 import { authenticate } from "~/utils/auth.server";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
@@ -36,22 +34,20 @@ type Passkey = Pick<
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { user } = await authenticate(request);
 
-  const authenticators: Passkey[] = await db.authenticator.findMany({
-    where: { userId: user.id },
-    select: {
+  const authenticators: Passkey[] = await db.query.authenticators.findMany({
+    where: eq(schema.authenticators.userId, user.id),
+    columns: {
       id: true,
       name: true,
       credentialBackedUp: true,
       createdAt: true,
       lastUsedAt: true,
     },
-    orderBy: { createdAt: "desc" },
+    orderBy: desc(schema.authenticators.createdAt),
   });
 
-  return json({ passkeys: authenticators });
+  return data({ passkeys: authenticators });
 };
-
-type SerializedPasskeys = SerializeFrom<Passkey>;
 
 const DeletePasskeySchema = z
   .object({
@@ -70,15 +66,22 @@ const handlePasskeyDelete = async (request: Request, userId: number) => {
   try {
     const formData = await request.formData();
     const { id } = DeletePasskeySchema.parse(Object.fromEntries(formData));
-    await db.authenticator.delete({ where: { id, userId } });
+    await db
+      .delete(schema.authenticators)
+      .where(
+        and(
+          eq(schema.authenticators.id, id),
+          eq(schema.authenticators.userId, userId)
+        )
+      );
 
     return new Response(undefined, { status: 204 });
   } catch (error) {
     if (error instanceof ZodError) {
-      return json({ errors: error.flatten().fieldErrors }, { status: 400 });
+      return data({ errors: error.flatten().fieldErrors }, { status: 400 });
     }
 
-    throw json({ message: "Something went wrong" }, { status: 500 });
+    throw data({ message: "Something went wrong" }, { status: 500 });
   }
 };
 
@@ -88,18 +91,23 @@ const handlePasskeyRename = async (request: Request, userId: number) => {
     const { id, passkeyName } = RenamePasskeySchema.parse(
       Object.fromEntries(formData)
     );
-    await db.authenticator.update({
-      where: { id, userId },
-      data: { name: passkeyName },
-    });
+    await db
+      .update(schema.authenticators)
+      .set({ name: passkeyName })
+      .where(
+        and(
+          eq(schema.authenticators.id, id),
+          eq(schema.authenticators.userId, userId)
+        )
+      );
 
     return new Response(undefined, { status: 204 });
   } catch (error) {
     if (error instanceof ZodError) {
-      return json({ errors: error.flatten().fieldErrors }, { status: 400 });
+      return data({ errors: error.flatten().fieldErrors }, { status: 400 });
     }
 
-    throw json({ message: "Something went wrong" }, { status: 500 });
+    throw data({ message: "Something went wrong" }, { status: 500 });
   }
 };
 
@@ -111,7 +119,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     case "POST":
       return handlePasskeyRename(request, user.id);
     default:
-      throw json({ message: "Method not allowed" }, { status: 405 });
+      throw data({ message: "Method not allowed" }, { status: 405 });
   }
 };
 
@@ -172,7 +180,7 @@ const Passkey = ({
   credentialBackedUp,
   createdAt,
   lastUsedAt,
-}: SerializedPasskeys) => {
+}: Passkey) => {
   const navigation = useNavigation();
   const formAction = useFormAction();
   const [isEditing, setIsEditing] = useState(false);

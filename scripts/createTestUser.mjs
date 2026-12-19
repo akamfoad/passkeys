@@ -1,17 +1,14 @@
-import bcrypt from "bcrypt";
-import { PrismaClient } from "@prisma/client";
+import { execFileSync } from "node:child_process";
+import bcrypt from "bcryptjs";
 
-export const db = new PrismaClient();
+// Matches the D1 binding ID in cloudflare.config.ts.
+const LOCAL_DB_ID = "00000000000000000000000000000000";
 
 const hashedPassword = bcrypt.hashSync("0123456789", 10);
 
-console.log(
-  await db.user.create({
-    data: {
-      email: "test@akamfoad.dev",
-      password: hashedPassword,
-      name: "Test",
-      isVerified: true,
-    },
-  })
-);
+const sql = `INSERT INTO "User" (firstName, lastName, password, email, isVerified)
+VALUES ('Test', 'User', '${hashedPassword}', 'test@akamfoad.dev', 1);`;
+
+execFileSync("pnpm", ["exec", "cf", "d1", "raw", LOCAL_DB_ID, "--local", "--sql", sql], {
+  stdio: "inherit",
+});

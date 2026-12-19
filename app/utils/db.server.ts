@@ -1,3 +1,7 @@
-import { PrismaClient } from "@prisma/client";
+import { env } from "cloudflare:workers";
+import { drizzle } from "drizzle-orm/d1";
 
-export const db = new PrismaClient();
+import * as schema from "~/db/schema";
+
+export const db = drizzle(env.DB, { schema });
+export { schema };

@@ -1,8 +1,10 @@
-import { Form } from "@remix-run/react";
-import { redirect } from "@vercel/remix";
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@vercel/remix";
+import { Form } from "react-router";
+import { redirect } from "react-router";
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 
-import { db } from "~/utils/db.server";
+import { eq } from "drizzle-orm";
+
+import { db, schema } from "~/utils/db.server";
 import { authenticate } from "~/utils/auth.server";
 import { getOTP, getRandomHexSecret } from "~/utils/otp.server";
 import { Button } from "~/components/ui/button";
@@ -27,10 +29,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const otpAuthUrl = TOTP.toString();
 
   try {
-    await db.user.update({
-      where: { id: user.id },
-      data: { otp_auth_url: otpAuthUrl, otp_hex: hexSecret },
-    });
+    await db
+      .update(schema.users)
+      .set({ otp_auth_url: otpAuthUrl, otp_hex: hexSecret })
+      .where(eq(schema.users.id, user.id));
 
     return redirect("/settings/security/verify-2fa");
   } catch {
